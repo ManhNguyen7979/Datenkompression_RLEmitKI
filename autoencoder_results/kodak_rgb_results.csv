@@ -1,0 +1,2 @@
+image,raw_bytes,psnr_noisy,psnr_after_ai,ssim_noisy,ssim_after_ai,standard_clean_bytes,standard_noisy_bytes,standard_after_ai_bytes,standard_reduction_percent,channel_clean_bytes,channel_noisy_bytes,channel_after_ai_bytes,channel_reduction_percent
+kodim01,1179648,20.275718464215423,13.022929466952602,0.5083503192549603,0.2619376302841081,1177220,1189036,1054588,11.307311132715915,1174300,1189212,962870,19.032939459070374

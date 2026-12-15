@@ -1,0 +1,7 @@
+﻿streamlit
+numpy
+pandas
+Pillow
+altair
+matplotlib
+scikit-image
