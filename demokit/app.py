@@ -1,5 +1,6 @@
 from pathlib import Path
 from io import BytesIO
+import re
 
 import altair as alt
 import matplotlib.pyplot as plt
@@ -18,6 +19,13 @@ from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 RESTORMER_DIR = PROJECT_DIR / "restormer_kodak_results"
 AUTOENCODER_DIR = PROJECT_DIR / "autoencoder_results" / "kodak_rgb_images"
+SOURCE_KODAK_DIR = PROJECT_DIR / "source_images" / "kodak"
+BMP_KODAK_MODELS = {
+    "DnCNN": (PROJECT_DIR / "dncnn_results" / "kodak", "dncnn"),
+    "MPRNet": (PROJECT_DIR / "mprnet_results" / "kodak", "mprnet"),
+    "SwinIR": (PROJECT_DIR / "swinir_results" / "kodak", "swinir"),
+}
+MODEL_NAMES = sorted(["Restormer", "CNN Autoencoder", *BMP_KODAK_MODELS])
 
 IMAGE_ORDER = ["Originalbild", "Verrauschtes Bild", "Nach KI-Verarbeitung"]
 IMAGE_COLORS = ["#4293D0", "#E06B65", "#35A879"]
@@ -49,6 +57,13 @@ def calculate_packbits_sizes(path_str, modification_time):
     standard_size = tiff_size(rgb)
     channel_size = sum(tiff_size(rgb[:, :, ch]) for ch in range(3))
     return standard_size, channel_size
+
+
+def quantile_sort_key(image_name):
+    match = re.search(r"_q(\d+)_(\d+)$", image_name)
+    if match:
+        return (-int(match.group(1)), int(match.group(2)), image_name)
+    return (1, 0, image_name)
 
 
 def run_lengths(values):
@@ -118,7 +133,7 @@ st.header("Versuchsauswahl")
 col_model, col_image = st.columns(2)
 
 with col_model:
-    model_name = st.selectbox("KI-Modell", ["Restormer", "CNN Autoencoder"])
+    model_name = st.selectbox("KI-Modell", MODEL_NAMES)
 
 if model_name == "Restormer":
     image_names = [
@@ -129,6 +144,17 @@ if model_name == "Restormer":
             for suffix in ("clean", "noisy", "restormer")
         )
     ]
+elif model_name in BMP_KODAK_MODELS:
+    result_dir, model_suffix = BMP_KODAK_MODELS[model_name]
+    image_names = sorted(
+        (
+            path.name.removesuffix("_clean.bmp")
+            for path in SOURCE_KODAK_DIR.glob("*_clean.bmp")
+            if (SOURCE_KODAK_DIR / path.name.replace("_clean.bmp", "_noisy.bmp")).is_file()
+            and (result_dir / path.name.replace("_clean.bmp", f"_{model_suffix}.bmp")).is_file()
+        ),
+        key=quantile_sort_key,
+    )
 else:
     image_names = [
         path.name.removesuffix("_clean.png")
@@ -149,6 +175,13 @@ if model_name == "Restormer":
         "Originalbild": RESTORMER_DIR / f"{image_name}_clean.tiff",
         "Verrauschtes Bild": RESTORMER_DIR / f"{image_name}_noisy.tiff",
         "Nach KI-Verarbeitung": RESTORMER_DIR / f"{image_name}_restormer.tiff",
+    }
+elif model_name in BMP_KODAK_MODELS:
+    result_dir, model_suffix = BMP_KODAK_MODELS[model_name]
+    image_paths = {
+        "Originalbild": SOURCE_KODAK_DIR / f"{image_name}_clean.bmp",
+        "Verrauschtes Bild": SOURCE_KODAK_DIR / f"{image_name}_noisy.bmp",
+        "Nach KI-Verarbeitung": result_dir / f"{image_name}_{model_suffix}.bmp",
     }
 else:
     image_paths = {
